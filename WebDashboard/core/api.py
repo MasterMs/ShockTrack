@@ -18,18 +18,14 @@ class ShockTrackAPI:
         self,
         firebase_user: str,
         serial_mgr: SerialManager,
-        credentials_path: Optional[str] = None,
+        firebase_helper: FirebaseHelper,
+        dashboard_config: dict[str, int],
     ):
         self.serial_mgr = serial_mgr
         self.firebase_user = firebase_user
 
-        self.firebase_helper = FirebaseHelper(
-            bucket_name="shocktrack_motion_data",
-            credentials_path=credentials_path or (
-                "C:/Users/Marco/Documents/ShockTrack/git/ShockTrack/"
-                "WebDashboard/shocktrack-512317-c8a483490e28.json"
-            ),
-        )
+        self.firebase_helper = firebase_helper
+        self.dashboard_config = dict(dashboard_config)
 
         self.app = FastAPI(lifespan=self._lifespan)
         self.connections = {}
@@ -55,6 +51,13 @@ class ShockTrackAPI:
             await self.serial_mgr.stop()
 
     def _mount_routes(self) -> None:
+        @self.app.get("/config")
+        async def config():
+            return JSONResponse(
+                self.dashboard_config,
+                headers={"Cache-Control": "no-store"},
+            )
+
         @self.app.websocket("/ws")
         async def ws_endpoint(ws: WebSocket):
             await ws.accept()
