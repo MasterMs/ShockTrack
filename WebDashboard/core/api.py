@@ -18,18 +18,14 @@ class ShockTrackAPI:
         self,
         firebase_user: str,
         serial_mgr: SerialManager,
-        credentials_path: Optional[str] = None,
+        firebase_helper: FirebaseHelper,
+        dashboard_config: dict[str, int],
     ):
         self.serial_mgr = serial_mgr
         self.firebase_user = firebase_user
 
-        self.firebase_helper = FirebaseHelper(
-            bucket_name="shocktrack_motion_data",
-            credentials_path=credentials_path or (
-                "C:/Users/Marco/Documents/ShockTrack/git/ShockTrack/"
-                "WebDashboard/shocktrack-512317-c8a483490e28.json"
-            ),
-        )
+        self.firebase_helper = firebase_helper
+        self.dashboard_config = dict(dashboard_config)
 
         self.app = FastAPI(lifespan=self._lifespan)
         self.connections = {}
@@ -55,6 +51,13 @@ class ShockTrackAPI:
             await self.serial_mgr.stop()
 
     def _mount_routes(self) -> None:
+        @self.app.get("/config")
+        async def config():
+            return JSONResponse(
+                self.dashboard_config,
+                headers={"Cache-Control": "no-store"},
+            )
+
         @self.app.websocket("/ws")
         async def ws_endpoint(ws: WebSocket):
             await ws.accept()
@@ -171,7 +174,25 @@ class ShockTrackAPI:
                 "filepath": firebase_response.get("storagePath"),
                 "session_id": firebase_response.get("sessionId"),
                 "message": "CSV recording stopped and uploaded",
+                "firebase_response": firebase_response,
             })
+
+        @self.app.get("/logs")
+        async def get_logs():
+            logs = await asyncio.to_thread(
+                self.firebase_helper.get_user_logs,
+                user_id=self.firebase_user,
+            )
+
+            return JSONResponse({
+                "user_id": self.firebase_user,
+                "count": len(logs),
+                "logs": logs,
+            })
+
+        @self.app.get("/camera")
+        async def camera():
+            return FileResponse(self.static_dir / "camera.html")
 
         @self.app.get("/")
         async def index():

@@ -1,32 +1,42 @@
-
+from datetime import timedelta
 from pathlib import Path
 
 import firebase_admin
-from firebase_admin import credentials, storage, firestore
+from firebase_admin import credentials, firestore, storage
 
 
 class FirebaseHelper:
-    def __init__(self, bucket_name: str, credentials_path: str):
+    def __init__(
+        self,
+        bucket_name: str,
+        credentials_path: str | Path,
+        signed_url_minutes: int = 15,
+    ):
+        self.signed_url_lifetime = timedelta(minutes=signed_url_minutes)
+
         try:
             self.app = firebase_admin.get_app()
         except ValueError:
-            cred = credentials.Certificate(credentials_path)
             self.app = firebase_admin.initialize_app(
-                cred,
-                {"storageBucket": bucket_name}
+                credentials.Certificate(str(credentials_path)),
+                {"storageBucket": bucket_name},
             )
 
-        self.bucket = storage.bucket(app=self.app)
+        self.bucket = storage.bucket(bucket_name, app=self.app)
         self.db = firestore.client(app=self.app)
 
     @staticmethod
     def create_session_id(user_id: str, filename: str) -> str:
-        """Create session ID from Firebase user ID and CSV filename."""
         return f"{user_id}_{filename}"
 
-    def upload_csv(self, file_path: str, user_id: str) -> dict:
-        """Upload a CSV file to Firebase Cloud Storage."""
+    def _download_url(self, blob) -> str:
+        return blob.generate_signed_url(
+            version="v4",
+            expiration=self.signed_url_lifetime,
+            method="GET",
+        )
 
+    def upload_csv(self, file_path: str, user_id: str) -> dict:
         file = Path(file_path)
 
         if not file.is_file():
@@ -45,27 +55,33 @@ class FirebaseHelper:
         blob.upload_from_filename(
             str(file),
             content_type="text/csv",
-            if_generation_match=0
+            if_generation_match=0,
         )
 
         return {
             "sessionId": session_id,
             "storagePath": storage_path,
-            "fileName": file.name
+            "fileName": file.name,
+            "downloadUrl": self._download_url(blob),
         }
 
+    def get_user_logs(self, user_id: str) -> list[dict]:
+        if not user_id or user_id in (".", "..") or "/" in user_id or "\\" in user_id:
+            raise ValueError("Invalid Firebase user ID")
 
-if __name__ == "__main__":
-    # Example usage
-    firebase_helper = FirebaseHelper(
-        bucket_name="shocktrack_motion_data",
-        credentials_path="C:/Users/Marco/Documents/ShockTrack/git/ShockTrack/WebDashboard/shocktrack-512317-c8a483490e28.json"
-    )
+        prefix = f"users/{user_id}/sessions/"
+        logs = []
 
-    try:
-        result = firebase_helper.upload_csv(
-            "C:/Users/Marco/Documents/ShockTrack/git/ShockTrack/WebDashboard/logs/sensor_output_with_timestamps_20261019-194226.csv", "user123"
-        )
-        print("Upload successful:", result)
-    except Exception as e:
-        print("Error:", e)
+        for blob in self.bucket.list_blobs(prefix=prefix):
+            if not blob.name.lower().endswith(".csv"):
+                continue
+
+            session_id = blob.name.rsplit("/", 1)[-1]
+            logs.append({
+                "sessionId": session_id,
+                "storagePath": blob.name,
+                "fileName": session_id.removeprefix(f"{user_id}_"),
+                "downloadUrl": self._download_url(blob),
+            })
+
+        return logs

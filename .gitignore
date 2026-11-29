@@ -1,6 +1,10 @@
-__pycache__/pyTrack.cpython-312.pyc
+__pycache__/
 *.pyc
 *.csv
 *.xcuserstate
-*.xcuserstate
 WebDashboard/shocktrack-512317-c8a483490e28.json
+
+.env
+.env.*
+!.env.example
+WebDashboard/secrets/
