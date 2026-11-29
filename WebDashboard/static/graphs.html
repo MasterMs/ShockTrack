@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ShockTrack Session Graphs</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <link rel="stylesheet" href="/static/graphs.css" />
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js" defer></script>
+    <script src="/static/graphs.js" defer></script>
+</head>
+
+<body>
+    <div class="wrap">
+        <div class="topbar">
+            <div class="brand">
+                <div id="dot" class="dot warn"></div>
+                <div class="title">
+                    <strong>ShockTrack Session Graphs</strong>
+                    <span>Interactive sensor data visualizations</span>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button id="backToDashboard" type="button">Back to Dashboard</button>
+                <button id="refreshConnections" type="button">Refresh</button>
+            </div>
+        </div>
+
+        <div class="grid">
+            <section class="card" aria-labelledby="sessionsTitle">
+                <div class="labelRow">
+                    <div>
+                        <h2 id="sessionsTitle" class="cardTitle">Available Sessions</h2>
+                        <div id="sessionsCount" class="hint" role="status">
+                            Loading sessions...
+                        </div>
+                    </div>
+                </div>
+                <div id="sessionsContainer" class="sessionsGrid"></div>
+            </section>
+        </div>
+        <footer class="footer">ShockTrack — interactive CSV visualization</footer>
+    </div>
+</body>
+
+</html>

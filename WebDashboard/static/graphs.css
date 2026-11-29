@@ -1,0 +1,85 @@
+.grid {
+    display: grid;
+    gap: 14px;
+    grid-template-columns: 1fr;
+}
+
+.sessionsGrid {
+    display: grid;
+    gap: 8px;
+    margin-top: 8px;
+    max-height: 400px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.no-sessions {
+    padding: 24px;
+    text-align: center;
+}
+
+.sessionCard {
+    padding: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.18);
+    cursor: pointer;
+    transition: transform 0.1s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.sessionCard:hover {
+    transform: translateY(-1px);
+    border-color: rgba(51, 209, 122, 0.4);
+    box-shadow: 0 8px 24px rgba(51, 209, 122, 0.15);
+}
+
+.sessionCard[data-selected="true"] {
+    background: rgba(51, 209, 122, 0.12);
+    border-color: #33d17a;
+    box-shadow: 0 4px 16px rgba(51, 209, 122, 0.18);
+}
+
+.sessionCardName {
+    margin-bottom: 4px;
+    font-size: 13px;
+    font-weight: 600;
+    word-break: break-all;
+}
+
+.sessionCardSize {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.url {
+    max-width: 100%;
+    color: #ffd166;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+    font-size: 11px;
+    word-break: break-all;
+}
+
+.sessionsGrid::-webkit-scrollbar,
+.grid::-webkit-scrollbar {
+    width: 6px;
+}
+
+.sessionsGrid::-webkit-scrollbar-track,
+.grid::-webkit-scrollbar-track {
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.sessionsGrid::-webkit-scrollbar-thumb,
+.grid::-webkit-scrollbar-thumb {
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.18);
+}
+
+.sessionsGrid::-webkit-scrollbar-thumb:hover,
+.grid::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.28);
+}

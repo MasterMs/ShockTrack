@@ -172,9 +172,8 @@ class ShockTrackAPI:
             return JSONResponse({
                 "recording": False,
                 "filepath": firebase_response.get("storagePath"),
-                "session_id": firebase_response.get("sessionId"),
-                "message": "CSV recording stopped and uploaded",
-                "firebase_response": firebase_response,
+                "public_url": firebase_response.get("url"),
+                "message": "CSV recording stopped and uploaded"
             })
 
         @self.app.get("/logs")
@@ -193,6 +192,10 @@ class ShockTrackAPI:
         @self.app.get("/camera")
         async def camera():
             return FileResponse(self.static_dir / "camera.html")
+
+        @self.app.get("/graphs")
+        async def graphs():
+            return FileResponse(self.static_dir / "graphs.html")
 
         @self.app.get("/")
         async def index():
