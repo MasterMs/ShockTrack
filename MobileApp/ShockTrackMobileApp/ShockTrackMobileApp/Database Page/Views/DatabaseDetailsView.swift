@@ -19,6 +19,14 @@ struct DatabaseDetailsView: View {
                     .font(.largeTitle)
                     .bold()
                     .frame(maxWidth: .infinity, alignment: .leading)
+                
+                Image(recording.imageName)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(height: 200)
+                    .frame(maxWidth: 370)
+                    .clipped()
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
 
                 // Year / Make / Model
                 VStack(alignment: .leading, spacing: 8) {

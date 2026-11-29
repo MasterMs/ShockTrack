@@ -19,4 +19,5 @@ struct RecordingDetails: Identifiable, Codable {
     @ServerTimestamp var recordedAt: Date?  // Timestamp
     var fileLink: String?   // public_url
     var filePath: String?   // filepath
+    var assetImageName: String? // For image
 }

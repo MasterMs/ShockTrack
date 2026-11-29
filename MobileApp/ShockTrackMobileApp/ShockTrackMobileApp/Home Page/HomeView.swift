@@ -19,206 +19,149 @@ struct HomeView: View {
         NavigationView {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    
-                    Text("Welcome Back\(firstName.map { " \($0)" } ?? "")")
-                        .font(.largeTitle)
-                        .bold()
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    
-                    // Live Data Section
-                    SectionHeader(title: "Jump Back In")
+
+                    Text("Welcome Back\(firstName.map { ", \($0)" } ?? "")")
+                        .font(.title3.bold())
+
+                    // Start banner
                     Button {
-                        selectedTab = 1 // Live Data Tab
+                        selectedTab = 1 // Live Data tab
                     } label: {
-                        CardView(title: "Start New Recording", subtitle: "Recording", date: getCustomFormattedDate(from: Date()), image: "Recording")
+                        HStack(spacing: 14) {
+                            Image(systemName: "play.circle.fill")
+                                .font(.system(size: 36))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Start New Recording").font(.headline)
+                                Text("Set up your vehicle and go").font(.subheadline).opacity(0.85)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.body.weight(.semibold))
+                        }
+                        .foregroundStyle(.white)
+                        .padding(16)
+                        .background(Theme.brand, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     }
-                    
-                    // Database Section
-                    SectionHeader(title: "Recent Recordings")
-                    VStack(spacing: 12) {
-                        if recentDB.recordings.isEmpty {
-                            Text(recentDB.isLoading ? "Loading…" : "No recordings yet")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        } else {
-                            ForEach(recentDB.recordings) { rec in
-                                Button {
-                                    selectedTab = 3 // Database tab
-                                } label: {
-                                    CardView(
-                                        title: "\(rec.vehicle_make) \(rec.vehicle_model)",
-                                        subtitle: rec.locationName ?? "Database",
-                                        date: dateText(rec.recordedAt),
-                                        image: "Graph"
-                                    )
+
+                    // Recent recordings
+                    SectionHeader(title: "Recent Recordings", actionTitle: "See All") {
+                        selectedTab = 3 // Database tab
+                    }
+                    if recentDB.recordings.isEmpty {
+                        Text(recentDB.isLoading ? "Loading…" : "No recordings yet")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        VStack(spacing: 0) {
+                            ForEach(Array(recentDB.recordings.enumerated()), id: \.element.id) { index, rec in
+                                Button { selectedTab = 3 } label: { RecordingListRow(recording: rec) }
+                                    .buttonStyle(.plain)
+                                if index < recentDB.recordings.count - 1 {
+                                    Divider().padding(.leading, 94)
                                 }
                             }
                         }
+                        .cardStyle(padding: 0)
                     }
-                    
-                    // Community Posts Section
-                    SectionHeader(title: "New Community Posts")
-                    ForEach(vm.posts.prefix(3)) { post in
-                        CommunityPostCard(post: post)
+
+                    // Community posts
+                    SectionHeader(title: "Latest Community Posts", actionTitle: "See All") {
+                        selectedTab = 2 // Community tab
+                    }
+                    let latest = Array(vm.posts.prefix(3))
+                    if latest.isEmpty {
+                        Text("No posts yet")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        VStack(spacing: 0) {
+                            ForEach(Array(latest.enumerated()), id: \.element.id) { index, post in
+                                CommunityPostRow(post: post)
+                                if index < latest.count - 1 { Divider().padding(.leading, 14) }
+                            }
+                        }
+                        .cardStyle(padding: 0)
                     }
                 }
-                .padding(.horizontal)
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 24)
             }
+            .background(Theme.background.ignoresSafeArea())
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("ShockTrack")
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .topBarLeading) {
+                    HStack(spacing: 8) {
+                        Image("ShockTrack Transparent")
+                            .resizable()
+                            .foregroundStyle(Theme.brand)
+                            .frame(width: 30, height: 30)
+                        Text("ShockTrack").font(.title3.bold())
+                    }
+                }
+                .sharedBackgroundVisibility(.hidden)
+
+                ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         authService.isPresented = true
                     } label: {
-                        Image(systemName: "person.crop.circle")
-                            .imageScale(.large)
+                        Image(systemName: "person.crop.circle").imageScale(.large)
                     }
                     .accessibilityLabel("Account")
                 }
             }
         }
         .onAppear {
-            // Gets Community Posts on Home screen load
-            vm.start()
-            // Gets Database entries on Home screen load
-            Task { await recentDB.load(limit: 3) }
+            vm.start()                                  // community posts
+            Task { await recentDB.load(limit: 3) }      // database entries
         }
-        .onDisappear {
-            // Stops loading community posts on clicking off home screen
-            vm.stop()
-        }
+        .onDisappear { vm.stop() }
     }
-    
+
     private var firstName: String? {
         guard let displayName = authService.currentUser?.displayName, !displayName.isEmpty else { return nil }
-        let parts = displayName.split(separator: " ")
-        return parts.first.map(String.init)
-    }
-    
-    private func dateText(_ date: Date?) -> String {
-        date?.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year()) ?? ""
+        return displayName.split(separator: " ").first.map(String.init)
     }
 }
 
-// MARK: - Components
-
-func getCustomFormattedDate(from date: Date = .now) -> String {
-    let calendar = Calendar.current
-    let day = calendar.component(.day, from: date)
-    
-    // Determine the correct ordinal suffix (st, nd, rd, th)
-    let suffix: String
-    switch day {
-    case 1, 21, 31: suffix = "st"
-    case 2, 22:     suffix = "nd"
-    case 3, 23:     suffix = "rd"
-    default:        suffix = "th"
-    }
-    
-    // Format the Day of Week and Month (e.g., "Saturday, December ")
-    let dateEncoding = DateFormatter()
-    dateEncoding.dateFormat = "EEEE, MMMM "
-    let monthAndDay = dateEncoding.string(from: date)
-    
-    // Format the Time in lowercase (e.g., "2:48pm")
-    let timeEncoding = DateFormatter()
-    timeEncoding.dateFormat = "h:mma"
-    let timeString = timeEncoding.string(from: date).lowercased()
-    
-    // Combine them all together
-    return "\(monthAndDay)\(day)\(suffix), \(timeString)"
-}
-
-struct SectionHeader: View {
-    let title: String
-    var body: some View {
-        Text(title)
-            .font(.headline)
-            .padding(.vertical, 4)
-    }
-}
-
-struct CardView: View {
-    let title: String
-    let subtitle: String
-    let date: String
-    let image: String
-    
-    var body: some View {
-        HStack {
-            Image(image)
-                .resizable()
-                .scaledToFill()
-                .frame(width: 120, height: 60)
-                .cornerRadius(8)
-                .padding(.trailing, 8)
-            
-            VStack(alignment: .leading) {
-                Text(subtitle)
-                    .font(.subheadline)
-                    .foregroundColor(.blue)
-                Text(title)
-                    .font(.title3)
-                    .fontWeight(.semibold)
-                    .foregroundColor(Color(.label))
-                Text(date)
-                    .font(.caption)
-                    .foregroundColor(.gray)
-            }
-            .padding(.trailing, 30)
-            Image(systemName: "chevron.right")
-                .foregroundColor(.gray)
-            Spacer()
-        }
-        .padding()
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color(.systemGray6)))
-    }
-}
-
-struct PostView: View {
-    let title: String
-    let views: String
-    let image: String
+// Compact post row for the home screen
+struct CommunityPostRow: View {
+    let post: CommunityPost
 
     var body: some View {
-        VStack(alignment: .leading) {
-            ZStack(alignment: .bottomLeading) {
-                Image(image)
+        NavigationLink(destination: CommunityPostDetail(post: post)) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(post.title).font(.headline).lineLimit(1)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.brand)
+                }
+                Text(post.car).font(.caption).foregroundStyle(.secondary)
+                
+                Image(post.assetImageName ?? "RX7")
                     .resizable()
                     .scaledToFill()
-                    .frame(height: 170)
-                    .frame(maxWidth: 370)
-                    .cornerRadius(8)
-                    .overlay(
-                        VStack {
-                            HStack {
-                                Spacer()
-                                HStack(spacing: 4) {
-                                    Image(systemName: "heart.fill")
-                                        .foregroundColor(.white)
-                                    Text(views)
-                                        .font(.caption)
-                                        .foregroundColor(.white)
-                                }
-                                .padding(6)
-                                .background(Color.black.opacity(0.6))
-                                .cornerRadius(6)
-                            }
-                            Spacer()
-                        }
-                        .padding([.top, .trailing], 8),
-                        alignment: .topTrailing
-                    )
+                    .frame(height: 190)
+                    .frame(maxWidth: .infinity)
+                    .clipped()
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
-                Text(title)
-                    .font(.subheadline)
-                    .foregroundColor(.white)
-                    .padding(6)
-                    .background(Color.black.opacity(0.6))
-                    .cornerRadius(6)
-                    .padding([.leading, .bottom], 8)
+                
+                Text(post.content).font(.subheadline).lineLimit(2)
+                HStack(spacing: 16) {
+                    Label("\(post.likeCount)", systemImage: "heart")
+                    Label("\(post.comments ?? 0)", systemImage: "text.bubble")
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
     }
 }
 
@@ -256,9 +199,5 @@ struct MainTabView: View {
         }
     }
 }
-/*
- #Preview {
-    MainTabView()
- }
- */
+ 
  

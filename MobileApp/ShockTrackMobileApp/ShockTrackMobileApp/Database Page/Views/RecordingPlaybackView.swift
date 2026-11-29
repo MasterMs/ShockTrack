@@ -18,8 +18,8 @@ struct RecordingPlaybackView: View {
             let isLandscape = proxy.size.width > proxy.size.height
             Group {
                 if isLandscape {
-                    PlaybackLandscapeLayout(kph: telemetry.kph, direction: telemetry.direction, isPlaying: $isPlaying)
-                        .toolbar(.hidden, for: .tabBar)
+                    //PlaybackLandscapeLayout(kph: telemetry.kph, direction: telemetry.direction, isPlaying: $isPlaying)
+                    //    .toolbar(.hidden, for: .tabBar)
                 } else {
                     PlaybackPortraitLayout(kph: telemetry.kph, direction: telemetry.direction, isPlaying: $isPlaying, cameraPosition: $cameraPosition)
                         .toolbar(.hidden, for: .tabBar)
@@ -61,7 +61,7 @@ private func telemetryLastLocation() -> CLLocation? {
 #Preview {
     RecordingPlaybackView()
 }
-
+/*
 // MARK: - Landscape
 private struct PlaybackLandscapeLayout: View {
     let kph: Int
@@ -96,6 +96,7 @@ private struct PlaybackLandscapeLayout: View {
         }
     }
 }
+*/
 
 // MARK: - Portrait
 private struct PlaybackPortraitLayout: View {
@@ -126,7 +127,7 @@ private struct PlaybackPortraitLayout: View {
             .padding(.horizontal)
 
             // Bottom: Graph fills remaining space
-            GraphView(isPlaying: isPlaying)
+            //GraphView(isPlaying: isPlaying)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             Button(action: { isPlaying.toggle() }) {

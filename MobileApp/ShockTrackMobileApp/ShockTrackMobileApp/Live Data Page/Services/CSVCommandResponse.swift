@@ -17,7 +17,7 @@ struct CSVCommandResponse: Decodable {
 
 enum SensorServerClient {
     // Local Host on the Laptop
-    static let baseURL = URL(string: "http://127.0.0.1:8000")!
+    // static let baseURL = URL(string: "http://127.0.0.1:8000")!
     // Public IP 192.168.2.12
     // static let baseURL = URL(string: "http://192.168.2.12:8000")!
     
@@ -25,8 +25,8 @@ enum SensorServerClient {
     static func stopCSV() async -> CSVCommandResponse? { await send("stopCSV") }
 
     private static func send(_ command: String) async -> CSVCommandResponse? {
-        var request = URLRequest(url: baseURL.appendingPathComponent(command))
-        request.httpMethod = "POST"          
+        var request = URLRequest(url: ServerConfig.httpBaseURL.appendingPathComponent(command))
+        request.httpMethod = "POST"
         request.timeoutInterval = 10
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
