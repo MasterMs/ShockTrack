@@ -1,3 +1,10 @@
+//
+//  LiveDataSettingsSheet.swift
+//  ShockTrackMobileApp
+//
+//  Created by Nicholas Sullivan on 2026-11-23.
+//
+
 import SwiftUI
 import FirebaseAuthSwiftUI
 internal import FirebaseAuth
@@ -7,14 +14,14 @@ struct LiveDataSettingsSheet: View {
     var onClose: () -> Void
 
     @State private var showUID = false
-    @State private var hostDraft = ServerConfig.host
-    @State private var savedHost = ServerConfig.host
+    @State private var urlDraft = ServerConfig.urlString
+    @State private var savedURL = ServerConfig.urlString
     @State private var justSaved = false
 
     private var uid: String? { authService.currentUser?.uid }
-    private var trimmedDraft: String { hostDraft.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var draftIsValid: Bool { ServerConfig.isValid(trimmedDraft) }
-    private var hasChanges: Bool { trimmedDraft != savedHost }
+    private var cleanDraft: String? { ServerConfig.normalized(urlDraft) }
+    private var draftIsValid: Bool { cleanDraft != nil }
+    private var hasChanges: Bool { cleanDraft != savedURL }
 
     var body: some View {
         NavigationStack {
@@ -40,19 +47,15 @@ struct LiveDataSettingsSheet: View {
                 }
 
                 Section {
-                    LabeledContent("IP Address") {
-                        TextField(ServerConfig.defaultHost, text: $hostDraft)
-                            .multilineTextAlignment(.trailing)
-                            .keyboardType(.URL)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .onSubmit(save)
-                            .onChange(of: hostDraft) { _, _ in justSaved = false }
-                    }
-                    LabeledContent("Port", value: String(ServerConfig.port))
+                    TextField("https://your-tunnel.trycloudflare.com", text: $urlDraft)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .onSubmit(save)
+                        .onChange(of: urlDraft) { _, _ in justSaved = false }
 
-                    if !trimmedDraft.isEmpty && !draftIsValid {
-                        Text("Enter just the address, like 192.168.2.12. No http:// and no port.")
+                    if !urlDraft.trimmingCharacters(in: .whitespaces).isEmpty && !draftIsValid {
+                        Text("Enter a web address like https://your-tunnel.trycloudflare.com, or http://192.168.2.12:8000 on your local network.")
                             .font(.footnote)
                             .foregroundStyle(.red)
                     }
@@ -61,7 +64,7 @@ struct LiveDataSettingsSheet: View {
                         Button("Save", action: save)
                             .disabled(!draftIsValid || !hasChanges)
                         Spacer()
-                        if savedHost != ServerConfig.defaultHost {
+                        if savedURL != ServerConfig.defaultURL {
                             Button("Reset to Default", role: .destructive, action: reset)
                         }
                     }
@@ -71,7 +74,7 @@ struct LiveDataSettingsSheet: View {
                 } footer: {
                     Text(justSaved
                          ? "Saved. New recordings will use this address."
-                         : "Used for the live sensor stream and CSV recording.")
+                         : "Quick tunnel addresses change each time the tunnel restarts. Paste the new one here.")
                 }
             }
             .navigationTitle("Settings")
@@ -90,17 +93,17 @@ struct LiveDataSettingsSheet: View {
     }
 
     private func save() {
-        guard draftIsValid, hasChanges else { return }
-        ServerConfig.host = trimmedDraft
-        savedHost = trimmedDraft
-        hostDraft = trimmedDraft
+        guard let clean = cleanDraft, clean != savedURL else { return }
+        ServerConfig.urlString = clean
+        savedURL = clean
+        urlDraft = clean
         justSaved = true
     }
 
     private func reset() {
-        ServerConfig.host = ServerConfig.defaultHost
-        savedHost = ServerConfig.defaultHost
-        hostDraft = ServerConfig.defaultHost
+        ServerConfig.urlString = ServerConfig.defaultURL
+        savedURL = ServerConfig.defaultURL
+        urlDraft = ServerConfig.defaultURL
         justSaved = true
     }
 }

@@ -16,4 +16,14 @@ struct RecordingService {
             .collection("recording_details").document()
         try ref.setData(from: details)
     }
+
+    func delete(_ recording: RecordingDetails) async throws {
+        guard let uid = Auth.auth().currentUser?.uid else { throw RecordingError.notSignedIn }
+        guard let id = recording.id else { return }
+
+        try await Firestore.firestore()
+            .collection("Recordings").document(uid)
+            .collection("recording_details").document(id)
+            .delete()
+    }
 }

@@ -12,12 +12,17 @@ import UniformTypeIdentifiers
 
 struct DatabaseDetailsView: View {
     let recording: RecordingDetails
+    
+    @Environment(\.dismiss) private var dismiss
+    @State private var showDeleteConfirm = false
+    @State private var isDeleting = false
+    @State private var deleteError: String?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 // Header
-                Text("Vehicle Details")
+                Text("Recording Details")
                     .font(.largeTitle)
                     .bold()
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -32,6 +37,8 @@ struct DatabaseDetailsView: View {
 
                 // Year / Make / Model
                 VStack(alignment: .leading, spacing: 8) {
+                    Text("Vehicle Info")
+                        .font(.headline)
                     HStack {
                         Text("Year").font(.headline)
                         Spacer()
@@ -89,7 +96,21 @@ struct DatabaseDetailsView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
 
+                Button(role: .destructive) {
+                    showDeleteConfirm = true
+                } label: {
+                    Group {
+                        if isDeleting { ProgressView() }
+                        else { Label("Delete Recording", systemImage: "trash") }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .disabled(isDeleting)
+                
                 // Graph image at bottom
+                // This is for the file link if readded to "/stopCSV"
+                /*
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Recording")
                         .font(.headline)
@@ -115,12 +136,27 @@ struct DatabaseDetailsView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                */
             }
             .padding()
+            .alert("Couldn't delete recording", isPresented: Binding(
+                get: { deleteError != nil },
+                set: { if !$0 { deleteError = nil } })
+            ) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                Text(deleteError ?? "")
+            }
         }
         .navigationTitle("\(recording.vehicle_model) Recording Details")
         .navigationBarTitleDisplayMode(.inline)
         .background(Color(.systemBackground))
+        .alert("Delete this recording?", isPresented: $showDeleteConfirm) {
+            Button("Delete", role: .destructive) { deleteRecording() }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("This permanently deletes this entry. This can't be undone.")
+        }
     }
 
     // MARK: - Formatting
@@ -141,6 +177,19 @@ struct DatabaseDetailsView: View {
     private var fileName: String? {
         guard let path = recording.filePath else { return nil }
         return (path as NSString).lastPathComponent
+    }
+    
+    private func deleteRecording() {
+        isDeleting = true
+        Task {
+            defer { isDeleting = false }
+            do {
+                try await RecordingService().delete(recording)
+                dismiss()
+            } catch {
+                deleteError = error.localizedDescription
+            }
+        }
     }
 }
 
