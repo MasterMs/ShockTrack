@@ -5,8 +5,8 @@ from pathlib import Path
 from typing import Optional
 from uuid import uuid4
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .firebaseHelper import FirebaseHelper
@@ -172,8 +172,9 @@ class ShockTrackAPI:
             return JSONResponse({
                 "recording": False,
                 "filepath": firebase_response.get("storagePath"),
-                "public_url": firebase_response.get("url"),
-                "message": "CSV recording stopped and uploaded"
+                "session_id": firebase_response.get("sessionId"),
+                "message": "CSV recording stopped and uploaded",
+                "firebase_response": firebase_response,
             })
 
         @self.app.get("/logs")
@@ -189,6 +190,23 @@ class ShockTrackAPI:
                 "logs": logs,
             })
 
+        @self.app.get("/logs/{session_id}")
+        async def download_log(session_id: str):
+            try:
+                csv_data = await asyncio.to_thread(
+                    self.firebase_helper.download_user_log,
+                    user_id=self.firebase_user,
+                    session_id=session_id,
+                )
+            except FileNotFoundError as error:
+                raise HTTPException(status_code=404, detail=str(error)) from error
+            except ValueError as error:
+                raise HTTPException(
+                    status_code=404, detail="Session not found"
+                ) from error
+
+            return Response(content=csv_data, media_type="text/csv")
+
         @self.app.get("/camera")
         async def camera():
             return FileResponse(self.static_dir / "camera.html")
@@ -196,6 +214,10 @@ class ShockTrackAPI:
         @self.app.get("/graphs")
         async def graphs():
             return FileResponse(self.static_dir / "graphs.html")
+
+        @self.app.get("/labelling")
+        async def labelling():
+            return FileResponse(self.static_dir / "labelling.html")
 
         @self.app.get("/")
         async def index():
