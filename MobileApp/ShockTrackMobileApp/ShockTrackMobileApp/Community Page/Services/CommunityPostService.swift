@@ -147,9 +147,29 @@ final class CommunityPostService {
         ])
     }
 
+    enum CommunityError: LocalizedError {
+        case notOwner
+        var errorDescription: String? { "You can only delete your own posts." }
+    }
+
     func deletePost(_ post: CommunityPost, asUser uid: String) async throws {
-        guard let id = post.id else { return }
-        guard post.ownerUid == uid else { throw NSError(domain: "Community", code: 403, userInfo: [NSLocalizedDescriptionKey: "Not owner"]) }
-        try await collection.document(id).delete()
+        guard post.ownerUid == uid else { throw CommunityError.notOwner }
+        guard let postID = post.id else { return }
+
+        let db = Firestore.firestore()
+        let postRef = db.collection("community_posts").document(postID)
+
+        // Deletes comments subcollection of a post first before deleting the post
+        for name in ["comments"] {
+            let sub = postRef.collection(name)
+            while true {
+                let snapshot = try await sub.limit(to: 400).getDocuments()
+                if snapshot.isEmpty { break }
+                let batch = db.batch()
+                snapshot.documents.forEach { batch.deleteDocument($0.reference) }
+                try await batch.commit()
+            }
+        }
+        try await postRef.delete()
     }
 }

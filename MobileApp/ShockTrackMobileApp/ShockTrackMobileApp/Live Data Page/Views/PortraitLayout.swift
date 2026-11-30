@@ -32,11 +32,12 @@ struct PortraitLayout: View {
     var body: some View {
         VStack(spacing: 12) {
             // Top: Graph
-            GraphView()
-                .frame(maxWidth: .infinity)
-                .frame(height: 300)
-                .padding(.horizontal)
-
+            VStack {
+                GraphView()
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 300)
+                    .padding(.horizontal)
+            }
             // Bottom: Map with overlays
             ZStack(alignment: .bottom) {
                 Map(position: $cameraPosition) {

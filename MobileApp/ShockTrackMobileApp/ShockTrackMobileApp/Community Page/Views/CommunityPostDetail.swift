@@ -20,6 +20,11 @@ struct CommunityPostDetail: View {
     @State private var draft = ""
     @State private var isSending = false
     
+    @Environment(\.dismiss) private var dismiss
+    @State private var showDeleteConfirm = false
+    @State private var isDeleting = false
+    @State private var deleteError: String?
+    
     private var userID: String? { authService.currentUser?.uid }
     private var isViewed: Bool { userID.map { post.isViewed(by: $0) } ?? false }
     
@@ -36,8 +41,14 @@ struct CommunityPostDetail: View {
                 Text(post.car).font(.headline)
                 Text(post.content).font(.body)
                 if authService.currentUser?.uid == post.ownerUid {
-                    NavigationLink("Edit Post") { EditPostView(post: post) }
-                        .buttonStyle(.borderedProminent)
+                    HStack(spacing: 12) {
+                        NavigationLink("Edit Post") { EditPostView(post: post) }
+                            .buttonStyle(.borderedProminent)
+
+                        Button("Delete Post", role: .destructive) { showDeleteConfirm = true }
+                            .buttonStyle(.bordered)
+                            .disabled(isDeleting)
+                    }
                 }
                 
                 Divider()
@@ -68,9 +79,24 @@ struct CommunityPostDetail: View {
                         Text(comment.text).font(.body)
                     }
                 }
-            }.padding()
+            }
+            .padding()
+            .alert("Couldn't delete post", isPresented: Binding(
+                get: { deleteError != nil },
+                set: { if !$0 { deleteError = nil } })
+            ) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                Text(deleteError ?? "")
+            }
         }
         .safeAreaInset(edge: .bottom) { composer }
+        .alert("Delete this post?", isPresented: $showDeleteConfirm) {
+            Button("Delete", role: .destructive) { deletePost() }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("This permanently deletes the post and its comments. This can't be undone.")
+        }
         .task {
             commentsVM.start(for: post)
             guard let userID, !isViewed else { return }
@@ -106,6 +132,20 @@ struct CommunityPostDetail: View {
                 draft = ""
             } catch {
                 print("Comment failed: \(error)")
+            }
+        }
+    }
+    
+    private func deletePost() {
+        guard let uid = userID else { return }
+        isDeleting = true
+        Task {
+            defer { isDeleting = false }
+            do {
+                try await CommunityPostService().deletePost(post, asUser: uid)
+                dismiss()
+            } catch {
+                deleteError = error.localizedDescription
             }
         }
     }
