@@ -92,6 +92,120 @@
         });
     }
 
+    function toggleSession(session, selected) {
+        const sessionId = session.sessionId;
+        if (selected) {
+            if (!selectedIds.includes(sessionId)) selectedIds.push(sessionId);
+            let entry = entries.get(sessionId);
+            if (!entry || entry.status === "error") {
+                entry = {
+                    session,
+                    exportSessionId: sessionId,
+                    status: "loading",
+                    rows: [],
+                    chartRows: [],
+                    error: null
+                };
+                entries.set(sessionId, entry);
+                loadSession(entry);
+            }
+        } else {
+            selectedIds = selectedIds.filter(id => id !== sessionId);
+        }
+
+        els.generateStatus.textContent = "";
+        renderSessionsList();
+        renderSelectedGraphs();
+    }
+
+    async function loadSession(entry) {
+        try {
+            const response = await fetch(`/logs/${encodeURIComponent(entry.session.sessionId)}`, {
+                cache: "no-store"
+            });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const csv = await response.text();
+            entry.rows = parseSessionCSV(csv);
+            entry.chartRows = [...entry.rows].sort((a, b) => a.timestampMs - b.timestampMs);
+            entry.editedCount = 0;
+            entry.status = "loaded";
+            entry.error = null;
+        } catch (error) {
+            entry.status = "error";
+            entry.error = error.message;
+        }
+
+        if (selectedIds.includes(entry.session.sessionId)) renderSelectedGraphs();
+    }
+
+    function parseSessionCSV(csv) {
+        const lines = csv.replace(/^\uFEFF/, "").split(/\r?\n/).filter(line => line.trim());
+        if (lines.length < 2) throw new Error("CSV contains no sensor rows");
+
+        const headers = parseCSVRow(lines[0]).map(header =>
+            header.trim().replace(/^\uFEFF/, "")
+        );
+        const columns = new Map(headers.map((header, index) => [header, index]));
+        for (const column of ["timestamp", ...sensorColumns]) {
+            if (!columns.has(column)) throw new Error(`CSV is missing the ${column} column`);
+        }
+
+        const rows = lines.slice(1).map((line, sampleIndex) => {
+            const values = parseCSVRow(line);
+            const value = name => {
+                const column = columns.get(name);
+                return column === undefined ? "" : (values[column] ?? "").trim();
+            };
+            const timestamp = value("timestamp");
+            const timestampMs = parseTimestamp(timestamp);
+            if (!Number.isFinite(timestampMs)) {
+                throw new Error(`Invalid timestamp on CSV row ${sampleIndex + 2}`);
+            }
+
+            const prediction = value("prediction").toLowerCase();
+            return {
+                sampleIndex,
+                timestamp,
+                timestampMs,
+                sensors: Object.fromEntries(sensorColumns.map(column => [column, value(column)])),
+                label: predictionCategories.includes(prediction) ? prediction : null,
+                edited: false
+            };
+        });
+        if (!rows.length) throw new Error("CSV contains no sensor rows");
+        return rows;
+    }
+
+    function parseCSVRow(row) {
+        const values = [];
+        let value = "";
+        let quoted = false;
+        for (let index = 0; index < row.length; index++) {
+            const character = row[index];
+            if (character === '"') {
+                if (quoted && row[index + 1] === '"') {
+                    value += '"';
+                    index++;
+                } else {
+                    quoted = !quoted;
+                }
+            } else if (character === "," && !quoted) {
+                values.push(value);
+                value = "";
+            } else {
+                value += character;
+            }
+        }
+        values.push(value);
+        return values;
+    }
+
+    function parseTimestamp(value) {
+        let time = Date.parse(value);
+        if (!Number.isFinite(time)) time = Date.parse(value.replace(" ", "T"));
+        return time;
+    }
+
     els.refreshButton.addEventListener("click", fetchSessions);
     fetchSessions();
 })();
