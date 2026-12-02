@@ -206,6 +206,98 @@
         return time;
     }
 
+    function renderSelectedGraphs() {
+        resizeObserver?.disconnect();
+        els.selectedGraphs.replaceChildren();
+        const editingEnabled = allSelectedSessionsLoaded();
+
+        if (!selectedIds.length) {
+            const empty = document.createElement("div");
+            empty.className = "hint labelling-empty";
+            empty.textContent = "Select sessions from the list to load their prediction timelines.";
+            els.selectedGraphs.appendChild(empty);
+        }
+
+        selectedIds.forEach((sessionId, index) => {
+            const entry = entries.get(sessionId);
+            if (!entry) return;
+
+            const card = document.createElement("section");
+            card.className = "labellingGraphCard";
+            const header = document.createElement("div");
+            header.className = "labellingGraphHeader";
+            const title = document.createElement("h3");
+            title.textContent = `${index + 1}. ${sessionId}`;
+            header.appendChild(title);
+
+            const sessionIdField = document.createElement("label");
+            sessionIdField.className = "labellingSessionIdField";
+            const sessionIdLabel = document.createElement("span");
+            sessionIdLabel.textContent = "Rename session_id for export:";
+            const sessionIdInput = document.createElement("input");
+            sessionIdInput.type = "text";
+            sessionIdInput.value = entry.exportSessionId;
+            sessionIdInput.setAttribute("aria-label", `Master file session_id for ${sessionId}`);
+            sessionIdInput.addEventListener("input", () => {
+                entry.exportSessionId = sessionIdInput.value;
+                els.generateStatus.textContent = "";
+                updateGenerateButtonState();
+            });
+            sessionIdField.append(sessionIdLabel, sessionIdInput);
+            card.append(header, sessionIdField);
+
+            if (entry.status === "loaded") {
+                const count = document.createElement("div");
+                count.className = "hint";
+                count.textContent = `${entry.rows.length.toLocaleString()} samples · ${entry.editedCount.toLocaleString()} manually labelled`;
+                header.appendChild(count);
+
+                const canvas = document.createElement("canvas");
+                canvas.className = "labellingCanvas";
+                canvas.dataset.sessionId = sessionId;
+                canvas.setAttribute("role", "img");
+                canvas.setAttribute(
+                    "aria-label",
+                    `Prediction timeline for ${sessionId}. Drag to change labels.`
+                );
+                canvas.setAttribute("aria-disabled", String(!editingEnabled));
+                bindChartEditing(canvas, entry);
+                card.appendChild(canvas);
+                els.selectedGraphs.appendChild(card);
+                resizeObserver?.observe(canvas);
+                if (!resizeObserver) drawChart(canvas, entry);
+                return;
+            }
+
+            const message = document.createElement("div");
+            message.className = `hint labelling-message${entry.status === "error" ? " error" : ""}`;
+            message.textContent = entry.status === "loading"
+                ? "Loading CSV..."
+                : `Could not load this CSV: ${entry.error}`;
+            card.appendChild(message);
+
+            if (entry.status === "error") {
+                const retry = document.createElement("button");
+                retry.type = "button";
+                retry.textContent = "Retry";
+                retry.addEventListener("click", () => {
+                    entry.status = "loading";
+                    entry.error = null;
+                    renderSelectedGraphs();
+                    loadSession(entry);
+                });
+                card.appendChild(retry);
+            }
+            els.selectedGraphs.appendChild(card);
+        });
+
+        const selectedNames = selectedIds.map(sessionId => sessionId);
+        els.selectionSummary.textContent = selectedIds.length
+            ? `${selectedIds.length} selected · ${selectedNames.join(", ")}`
+            : "Select one or more sessions. Their charts and exported rows follow selection order.";
+        updateGenerateButtonState();
+    }
+
     els.refreshButton.addEventListener("click", fetchSessions);
     fetchSessions();
 })();
