@@ -1,0 +1,16 @@
+.labelling-grid {
+    align-items: start;
+}
+
+.labellingSessionCard {
+    display: grid;
+    grid-template-columns: 20px 34px minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+}
+
+.labellingSessionCard input {
+    accent-color: #33d17a;
+    width: 16px;
+    height: 16px;
+}
