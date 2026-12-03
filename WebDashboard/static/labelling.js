@@ -298,6 +298,208 @@
         updateGenerateButtonState();
     }
 
+    function allSelectedSessionsLoaded() {
+        return selectedIds.every(sessionId => entries.get(sessionId)?.status === "loaded");
+    }
+
+    function updateGenerateButtonState() {
+        const exportSessionIds = selectedIds.map(sessionId =>
+            entries.get(sessionId)?.exportSessionId.trim() || ""
+        );
+        const hasEmptySessionId = exportSessionIds.some(sessionId => !sessionId);
+        const hasDuplicateSessionIds = new Set(exportSessionIds).size !== exportSessionIds.length;
+        const hasLoadingSessions = !allSelectedSessionsLoaded();
+
+        if (hasEmptySessionId) {
+            els.generateStatus.textContent = "Enter a session_id for every selected session.";
+        } else if (hasDuplicateSessionIds) {
+            els.generateStatus.textContent = "Each selected session must have a unique session_id.";
+        }
+
+        els.generateButton.disabled = !selectedIds.length ||
+            hasLoadingSessions ||
+            hasEmptySessionId ||
+            hasDuplicateSessionIds;
+    }
+
+    function drawChart(canvas, entry) {
+        const rect = canvas.getBoundingClientRect();
+        const width = Math.max(1, rect.width);
+        const height = Math.max(1, rect.height);
+        const ratio = window.devicePixelRatio || 1;
+        canvas.width = Math.floor(width * ratio);
+        canvas.height = Math.floor(height * ratio);
+
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("Canvas is unavailable");
+        context.setTransform(ratio, 0, 0, ratio, 0, 0);
+        context.clearRect(0, 0, width, height);
+
+        const margin = { top: 16, right: 18, bottom: 38, left: 108 };
+        const plotWidth = Math.max(1, width - margin.left - margin.right);
+        const plotHeight = Math.max(1, height - margin.top - margin.bottom);
+        const top = margin.top;
+        const bottom = top + plotHeight;
+        const rows = entry.chartRows;
+        const startTime = rows[0].timestampMs;
+        const endTime = rows[rows.length - 1].timestampMs || startTime + 1;
+        const timeRange = Math.max(1, endTime - startTime);
+        const xForTime = time => margin.left + ((time - startTime) / timeRange) * plotWidth;
+        const yForLevel = level => bottom - (level / (predictionCategories.length - 1)) * plotHeight;
+
+        context.fillStyle = "rgba(0, 0, 0, 0.15)";
+        context.fillRect(margin.left, top, plotWidth, plotHeight);
+        context.font = "12px -apple-system, BlinkMacSystemFont, sans-serif";
+        context.textBaseline = "middle";
+        context.textAlign = "right";
+
+        predictionCategories.forEach((category, level) => {
+            const y = yForLevel(level);
+            context.strokeStyle = "rgba(255, 255, 255, 0.12)";
+            context.beginPath();
+            context.moveTo(margin.left, y);
+            context.lineTo(width - margin.right, y);
+            context.stroke();
+            context.fillStyle = "rgba(225, 232, 241, 0.8)";
+            context.fillText(category, margin.left - 10, y);
+        });
+
+        context.textAlign = "center";
+        context.textBaseline = "top";
+        for (let tick = 0; tick <= 4; tick++) {
+            const fraction = tick / 4;
+            const x = margin.left + fraction * plotWidth;
+            context.strokeStyle = "rgba(255, 255, 255, 0.08)";
+            context.beginPath();
+            context.moveTo(x, top);
+            context.lineTo(x, bottom);
+            context.stroke();
+            const date = new Date(startTime + fraction * timeRange);
+            context.fillStyle = "rgba(225, 232, 241, 0.7)";
+            context.fillText(date.toLocaleTimeString(), x, bottom + 8);
+        }
+
+        context.strokeStyle = "#00C3D0";
+        context.lineWidth = 2;
+        context.beginPath();
+        let previous = null;
+        const step = Math.max(1, Math.ceil(rows.length / 4000));
+        const drawIndexes = new Set([0, rows.length - 1]);
+        for (let index = step; index < rows.length; index += step) {
+            drawIndexes.add(index);
+        }
+        for (let index = 1; index < rows.length; index++) {
+            if (rows[index].label !== rows[index - 1].label) drawIndexes.add(index);
+        }
+
+        for (const index of [...drawIndexes].sort((a, b) => a - b)) {
+            const row = rows[index];
+            const level = predictionCategories.indexOf(row.label);
+            if (level < 0) {
+                previous = null;
+                continue;
+            }
+            const point = { x: xForTime(row.timestampMs), y: yForLevel(level) };
+            if (previous) {
+                context.lineTo(point.x, previous.y);
+                context.lineTo(point.x, point.y);
+            } else {
+                context.moveTo(point.x, point.y);
+            }
+            previous = point;
+        }
+        context.stroke();
+    }
+
+    function bindChartEditing(canvas, entry) {
+        let pointerId = null;
+        let previousIndex = null;
+
+        canvas.addEventListener("pointerdown", event => {
+            if (event.button !== 0 && event.pointerType === "mouse") return;
+            if (!allSelectedSessionsLoaded()) return;
+            const point = chartPointAt(canvas, entry, event);
+            if (!point) return;
+            event.preventDefault();
+            pointerId = event.pointerId;
+            previousIndex = point.index;
+            canvas.setPointerCapture(pointerId);
+            paintLabels(entry, point.index, point.index, point.category);
+            drawChart(canvas, entry);
+            updateLabelCount(canvas, entry);
+        });
+
+        canvas.addEventListener("pointermove", event => {
+            if (pointerId !== event.pointerId) return;
+            const point = chartPointAt(canvas, entry, event);
+            if (!point) return;
+            paintLabels(entry, previousIndex, point.index, point.category);
+            previousIndex = point.index;
+            drawChart(canvas, entry);
+            updateLabelCount(canvas, entry);
+        });
+
+        const stopEditing = event => {
+            if (pointerId !== event.pointerId) return;
+            pointerId = null;
+            previousIndex = null;
+        };
+        canvas.addEventListener("pointerup", stopEditing);
+        canvas.addEventListener("pointercancel", stopEditing);
+        canvas.addEventListener("lostpointercapture", stopEditing);
+    }
+
+    function chartPointAt(canvas, entry, event) {
+        const rect = canvas.getBoundingClientRect();
+        const x = event.clientX - rect.left;
+        const y = event.clientY - rect.top;
+        const margin = { top: 16, right: 18, bottom: 38, left: 108 };
+        const plotWidth = rect.width - margin.left - margin.right;
+        const plotHeight = rect.height - margin.top - margin.bottom;
+        if (x < margin.left || x > rect.width - margin.right ||
+            y < margin.top || y > rect.height - margin.bottom) return null;
+
+        const rows = entry.chartRows;
+        const startTime = rows[0].timestampMs;
+        const endTime = rows[rows.length - 1].timestampMs || startTime + 1;
+        const time = startTime + ((x - margin.left) / plotWidth) * Math.max(1, endTime - startTime);
+        const index = nearestRowIndex(rows, time);
+        const level = Math.max(0, Math.min(
+            predictionCategories.length - 1,
+            Math.round(((rect.height - margin.bottom - y) / plotHeight) *
+                (predictionCategories.length - 1))
+        ));
+        return { index, category: predictionCategories[level] };
+    }
+
+    function nearestRowIndex(rows, time) {
+        let low = 0;
+        let high = rows.length;
+        while (low < high) {
+            const middle = (low + high) >>> 1;
+            if (rows[middle].timestampMs < time) low = middle + 1;
+            else high = middle;
+        }
+        if (low === 0) return 0;
+        if (low >= rows.length) return rows.length - 1;
+        return time - rows[low - 1].timestampMs <= rows[low].timestampMs - time
+            ? low - 1
+            : low;
+    }
+
+    function paintLabels(entry, from, to, category) {
+        const lower = Math.min(from, to);
+        const upper = Math.max(from, to);
+        for (let index = lower; index <= upper; index++) {
+            const row = entry.chartRows[index];
+            row.label = category;
+            if (!row.edited) {
+                row.edited = true;
+                entry.editedCount++;
+            }
+        }
+    }
+
     els.refreshButton.addEventListener("click", fetchSessions);
     fetchSessions();
 })();
