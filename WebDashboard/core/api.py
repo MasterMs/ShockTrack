@@ -172,9 +172,8 @@ class ShockTrackAPI:
             return JSONResponse({
                 "recording": False,
                 "filepath": firebase_response.get("storagePath"),
-                "session_id": firebase_response.get("sessionId"),
-                "message": "CSV recording stopped and uploaded",
-                "firebase_response": firebase_response,
+                "public_url": firebase_response.get("url"),
+                "message": "CSV recording stopped and uploaded"
             })
 
         @self.app.get("/logs")
