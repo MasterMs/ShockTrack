@@ -18,6 +18,6 @@ struct RecordingDetails: Identifiable, Codable {
     var duration: Double?
     @ServerTimestamp var recordedAt: Date?  // Timestamp
     var fileLink: String?   // public_url
-    var filePath: String?   // filepath
+    var filePath: String?   // Firebase Storage path returned by /stopCSV
     var assetImageName: String? // For image
 }

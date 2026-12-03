@@ -6,7 +6,9 @@
 //
 
 import SwiftUI
+import Charts
 import FirebaseFirestore
+import UniformTypeIdentifiers
 
 struct DatabaseDetailsView: View {
     let recording: RecordingDetails
