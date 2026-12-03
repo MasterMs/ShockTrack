@@ -500,6 +500,72 @@
         }
     }
 
+    function updateLabelCount(canvas, entry) {
+        const count = canvas.closest(".labellingGraphCard")
+            ?.querySelector(".labellingGraphHeader .hint");
+        if (count) {
+            count.textContent = `${entry.rows.length.toLocaleString()} samples · ${entry.editedCount.toLocaleString()} manually labelled`;
+        }
+    }
+
+    function generateMasterCSV() {
+        const outputRows = [masterColumns];
+        let sampleCount = 0;
+
+        selectedIds.forEach(sessionId => {
+            const entry = entries.get(sessionId);
+            const exportSessionId = entry.exportSessionId.trim();
+            const firstTime = entry.rows[0].timestampMs;
+            entry.rows.forEach(row => {
+                const label = row.label || "unknown";
+                const elapsedSeconds = ((row.timestampMs - firstTime) / 1000).toFixed(3);
+                outputRows.push([
+                    exportSessionId,
+                    entry.session.fileName || sessionId,
+                    row.sampleIndex,
+                    row.timestamp,
+                    elapsedSeconds,
+                    ...sensorColumns.map(column => row.sensors[column]),
+                    label,
+                    label,
+                    "unknown",
+                    "unknown",
+                    "unknown",
+                    row.edited ? "manual_time_series_unverified" : "whole_session_unverified",
+                    sessionId,
+                    1,
+                    0,
+                    0,
+                    row.edited ? "interactive_manual_label" : "classification_column"
+                ]);
+                sampleCount++;
+            });
+        });
+
+        const csv = outputRows.map(row => row.map(escapeCSV).join(",")).join("\r\n") + "\r\n";
+        downloadCSV(csv);
+        els.generateStatus.textContent =
+            `Generated ${sampleCount.toLocaleString()} rows from ${selectedIds.length} session(s).`;
+    }
+
+    function escapeCSV(value) {
+        const text = String(value ?? "");
+        return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    }
+
+    function downloadCSV(csv) {
+        const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "ShockTrack_Master_Labeled_Data.csv";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
     els.refreshButton.addEventListener("click", fetchSessions);
+    els.generateButton.addEventListener("click", generateMasterCSV);
+    if (!resizeObserver) window.addEventListener("resize", renderSelectedGraphs);
     fetchSessions();
 })();
