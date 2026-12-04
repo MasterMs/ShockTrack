@@ -193,6 +193,136 @@ struct DatabaseDetailsView: View {
         }
     }
 
+    private var recordingGraphs: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Sensor Graphs")
+                .font(.headline)
+
+            if isLoadingCSV {
+                ProgressView("Loading sensor data…")
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 24)
+            } else if let csvError {
+                Label(csvError, systemImage: "exclamationmark.triangle")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else if chartPoints.isEmpty {
+                Text("No sensor data is available for this recording.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                sensorChart(title: "Acceleration X", value: \.acelX, color: .red)
+                sensorChart(title: "Acceleration Y", value: \.acelY, color: .orange)
+                sensorChart(title: "Acceleration Z", value: \.acelZ, color: .yellow)
+                sensorChart(title: "Gyroscope X", value: \.gyroX, color: .green)
+                sensorChart(title: "Gyroscope Y", value: \.gyroY, color: .blue)
+                sensorChart(title: "Gyroscope Z", value: \.gyroZ, color: .purple)
+                predictionChart
+            }
+        }
+        .padding()
+        .background(Color(.secondarySystemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func sensorChart(
+        title: String,
+        value: KeyPath<RecordingCSVPoint, Double>,
+        color: Color
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+
+            Chart(chartPoints) { point in
+                LineMark(
+                    x: .value("Time", point.timestamp),
+                    y: .value(title, point[keyPath: value])
+                )
+                .foregroundStyle(color)
+            }
+            .chartXAxis {
+                AxisMarks { _ in
+                    AxisGridLine()
+                    AxisValueLabel()
+                }
+            }
+            .chartYAxis {
+                AxisMarks { _ in
+                    AxisGridLine()
+                    AxisValueLabel()
+                }
+            }
+            .chartXAxisLabel("Time")
+            .frame(height: 180)
+        }
+    }
+
+    private var predictionChart: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Prediction Over Time")
+                .font(.subheadline.weight(.semibold))
+
+            Chart(chartPoints) { point in
+                if let level = point.predictionLevel {
+                    LineMark(
+                        x: .value("Time", point.timestamp),
+                        y: .value("Prediction", level)
+                    )
+                    .foregroundStyle(.teal)
+                }
+            }
+            .chartYScale(domain: -0.5...4.5)
+            .chartXAxis {
+                AxisMarks { _ in
+                    AxisGridLine()
+                    AxisValueLabel()
+                }
+            }
+            .chartYAxis {
+                AxisMarks(
+                    position: .leading,
+                    values: RecordingCSVPoint.predictionOrder.indices.map(Double.init)
+                ) { axisValue in
+                    AxisGridLine()
+                    AxisValueLabel {
+                        if let level = axisValue.as(Double.self) {
+                            let index = Int(level)
+                            if level == Double(index),
+                               RecordingCSVPoint.predictionOrder.indices.contains(index) {
+                                Text(RecordingCSVPoint.predictionOrder[index])
+                            }
+                        }
+                    }
+                }
+            }
+            .chartXAxisLabel("Time")
+            .frame(height: 200)
+        }
+    }
+
+    private func loadCSV() async {
+        guard let filePath = recording.filePath, !filePath.isEmpty else {
+            csvError = "This recording doesn't have a saved CSV path."
+            return
+        }
+
+        isLoadingCSV = true
+        csvError = nil
+        defer { isLoadingCSV = false }
+
+        do {
+            let csv = try await RecordingCSVService().fetch(filePath: filePath)
+            csvData = csv.data
+            chartPoints = csv.points
+        } catch is CancellationError {
+            return
+        } catch {
+            csvError = error.localizedDescription
+        }
+    }
+
     // MARK: - Formatting
 
     private var durationText: String? {
