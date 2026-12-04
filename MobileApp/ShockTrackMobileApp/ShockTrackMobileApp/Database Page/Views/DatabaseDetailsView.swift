@@ -17,6 +17,13 @@ struct DatabaseDetailsView: View {
     @State private var showDeleteConfirm = false
     @State private var isDeleting = false
     @State private var deleteError: String?
+    @State private var chartPoints: [RecordingCSVPoint] = []
+    @State private var csvData: Data?
+    @State private var isLoadingCSV = false
+    @State private var csvError: String?
+    @State private var csvDownloadError: String?
+    @State private var isExportingCSV = false
+    @State private var csvDocument = RecordingCSVDocument(data: Data())
 
     var body: some View {
         ScrollView {
@@ -27,14 +34,6 @@ struct DatabaseDetailsView: View {
                     .bold()
                     .frame(maxWidth: .infinity, alignment: .leading)
                 
-                Image(recording.imageName)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(height: 200)
-                    .frame(maxWidth: 370)
-                    .clipped()
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-
                 // Year / Make / Model
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Vehicle Info")
@@ -80,6 +79,29 @@ struct DatabaseDetailsView: View {
                 .padding()
                 .background(Color(.secondarySystemBackground))
                 .clipShape(RoundedRectangle(cornerRadius: 12))
+
+                recordingGraphs
+
+                if csvData != nil {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Button {
+                            guard let csvData else { return }
+                            csvDocument = RecordingCSVDocument(data: csvData)
+                            csvDownloadError = nil
+                            isExportingCSV = true
+                        } label: {
+                            Label("Download CSV", systemImage: "square.and.arrow.down")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+
+                        if let csvDownloadError {
+                            Text(csvDownloadError)
+                                .font(.footnote)
+                                .foregroundStyle(.red)
+                        }
+                    }
+                }
 
                 // Recording info (only rows that have data)
                 if durationText != nil || coordinatesText != nil || fileName != nil {
@@ -151,6 +173,18 @@ struct DatabaseDetailsView: View {
         .navigationTitle("\(recording.vehicle_model) Recording Details")
         .navigationBarTitleDisplayMode(.inline)
         .background(Color(.systemBackground))
+        .fileExporter(
+            isPresented: $isExportingCSV,
+            document: csvDocument,
+            contentType: .commaSeparatedText,
+            defaultFilename: fileName ?? "sensor-data.csv"
+        ) { result in
+            if case .failure(let error) = result,
+               (error as? CocoaError)?.code != .userCancelled {
+                csvDownloadError = error.localizedDescription
+            }
+        }
+        .task(id: recording.filePath) { await loadCSV() }
         .alert("Delete this recording?", isPresented: $showDeleteConfirm) {
             Button("Delete", role: .destructive) { deleteRecording() }
             Button("Cancel", role: .cancel) { }
