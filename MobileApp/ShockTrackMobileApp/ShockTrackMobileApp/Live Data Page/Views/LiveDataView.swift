@@ -58,7 +58,7 @@ struct LiveDataView: View {
                             .resizable()
                             .foregroundStyle(Theme.brand)
                             .frame(width: 30, height: 30)
-                        Text("ShockTrack").font(.title3.bold())
+                        
                     }
                 }
                 .sharedBackgroundVisibility(.hidden)

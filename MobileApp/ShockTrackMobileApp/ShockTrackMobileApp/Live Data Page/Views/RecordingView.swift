@@ -53,6 +53,8 @@ struct RecordingView: View {
     // filepath from /startCSV
     @State private var csvFilePath: String?
     @State private var csvStopped = false
+    // For status monitor of websocket connection
+    @State private var statusMonitor = ServerStatusMonitor()
 
     var body: some View {
         NavigationStack {
@@ -61,6 +63,11 @@ struct RecordingView: View {
                     .background(Color.black)
                     .foregroundColor(.white)
                     .frame(width: proxy.size.width, height: proxy.size.height)
+            }
+            .overlay(alignment: .topTrailing) {
+                ServerStatusBadge(monitor: statusMonitor)
+                    .padding(.leading, 12)
+                    //.padding(.top, 4)
             }
             .toolbar(.hidden, for: .tabBar)
             .navigationTitle("Recording")
@@ -75,9 +82,15 @@ struct RecordingView: View {
                     onClose: { showingSettings = false }
                 )
             }
-            .onAppear { handleAppear() }
-            .task { await beginRecording() }
-            .onDisappear { handleDisappear() }
+            .onAppear {
+                handleAppear()
+            }
+            .task {
+                await beginRecording()
+            }
+            .onDisappear {
+                handleDisappear()
+            }
             .onChange(of: isUploading) { _, on in setUploading(on) }
             .onChange(of: isFakeSensorData) { _, on in setFakeSensor(on) }
             .onChange(of: telemetry.latestLocation) { _, newLoc in
@@ -138,6 +151,7 @@ struct RecordingView: View {
         if isUploading { uploader.start() }
         uploader.onConnectionChange = { connected in isConnected = connected }
         if isFakeSensorData { fakeSensorData.start() }
+        statusMonitor.start()
     }
 
     private func handleDisappear() {
@@ -146,6 +160,7 @@ struct RecordingView: View {
         uploader.stop()
         fakeSensorData.stop()
         livePublisher.stop()
+        statusMonitor.stop()
     }
 
     private var liveTitle: String { "\(vehicleYear) \(vehicleMake) \(vehicleModel)" }
@@ -200,6 +215,7 @@ struct RecordingView: View {
     }
     
     private func stopAndSave() {
+        statusMonitor.stop()
         guard !isSaving else { return }
         isSaving = true
         saveError = nil

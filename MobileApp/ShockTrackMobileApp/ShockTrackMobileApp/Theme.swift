@@ -125,3 +125,37 @@ extension RecordingDetails {
         return VehicleImages.assetName(make: vehicle_make, model: vehicle_model) ?? "Graph"
     }
 }
+
+// Status badge in recording view
+struct ServerStatusBadge: View {
+    let monitor: ServerStatusMonitor
+
+    private var color: Color {
+        switch monitor.state {
+        case .healthy:     return .green // All systems good
+        case .notLogging:  return .orange // Connected but not logging to CSV
+        case .unreachable: return .red // Not connected
+        case .unknown:     return .gray // Unknown case
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle().fill(color).frame(width: 10, height: 10)
+
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                Text(label(at: context.date))
+                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(.white)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(.black.opacity(0.55), in: Capsule())
+    }
+
+    private func label(at now: Date) -> String {
+        guard let last = monitor.lastRefresh else { return "Checking…" }
+        return "Updated \(max(0, Int(now.timeIntervalSince(last))))s ago"
+    }
+}

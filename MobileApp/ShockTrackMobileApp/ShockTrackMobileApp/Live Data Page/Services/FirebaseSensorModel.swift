@@ -61,7 +61,7 @@ final class FirebaseSensorModel {
             }
             prediction = dict["prediction"] as? String
             // Build and append a new sample
-            let point = GraphPoint(index: index, x: ax, y: ay, z: az, gx: gx, gy: gy, gz: gz)
+            let point = GraphPoint(index: index, x: ax, y: ay, z: az, gx: gx, gy: gy, gz: gz, time: Date())
             samples.append(point)
             index += 1
             if samples.count > maxCount {

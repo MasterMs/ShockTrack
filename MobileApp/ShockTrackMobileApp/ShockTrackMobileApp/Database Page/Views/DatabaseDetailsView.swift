@@ -15,6 +15,12 @@ struct DatabaseDetailsView: View {
     @State private var showDeleteConfirm = false
     @State private var isDeleting = false
     @State private var deleteError: String?
+    
+    // Variables for downloading the CSV
+    @State private var isDownloading = false
+    @State private var downloadedFile: URL?
+    @State private var downloadError: String?
+    @State private var showDownloadConfirm = false
 
     var body: some View {
         ScrollView {
@@ -93,7 +99,36 @@ struct DatabaseDetailsView: View {
                     .background(.thinMaterial)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
+                
+                // Graph image at bottom
+                // This is for the file link if readded to "/stopCSV"
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Recording")
+                        .font(.headline)
 
+                    if recording.fileLink != nil {
+                        Button {
+                            showDownloadConfirm = true      // was: downloadCSV()
+                        } label: {
+                            Group {
+                                if isDownloading {
+                                    ProgressView()
+                                } else {
+                                    Label("Download CSV", systemImage: "arrow.down.doc")
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(isDownloading || recording.fileLink == nil)
+                    } else {
+                        Text("No sensor file was saved for this recording.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                
+                // Delete Recording Button
                 Button(role: .destructive) {
                     showDeleteConfirm = true
                 } label: {
@@ -106,35 +141,6 @@ struct DatabaseDetailsView: View {
                 .buttonStyle(.bordered)
                 .disabled(isDeleting)
                 
-                // Graph image at bottom
-                // This is for the file link if readded to "/stopCSV"
-                /*
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Recording")
-                        .font(.headline)
-
-                    if recording.fileLink != nil {
-                        NavigationLink(destination: RecordingPlaybackView()) {
-                            HStack {
-                                Image("Graph")
-                                    .resizable()
-                                    .scaledToFit()
-                                    .cornerRadius(12)
-                                    .accessibilityLabel("Data graph")
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 20, weight: .semibold))
-                                    .foregroundColor(.gray)
-                                    .padding(.trailing, 16)
-                            }
-                        }
-                    } else {
-                        Text("No sensor file was saved for this recording.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                */
             }
             .padding()
             .alert("Couldn't delete recording", isPresented: Binding(
@@ -146,6 +152,15 @@ struct DatabaseDetailsView: View {
                 Text(deleteError ?? "")
             }
         }
+        .sheet(isPresented: Binding( // For downloading a file
+            get: { downloadedFile != nil },
+            set: { if !$0 { downloadedFile = nil } })
+        ) {
+            if let file = downloadedFile {
+                ShareSheet(items: [file])
+                    .presentationDetents([.medium, .large])
+            }
+        }
         .navigationTitle("\(recording.vehicle_model) Recording Details")
         .navigationBarTitleDisplayMode(.inline)
         .background(Color(.systemBackground))
@@ -154,6 +169,20 @@ struct DatabaseDetailsView: View {
             Button("Cancel", role: .cancel) { }
         } message: {
             Text("This permanently deletes this entry. This can't be undone.")
+        }
+        .alert("Couldn't download CSV", isPresented: Binding( // Error while downloading CSV
+            get: { downloadError != nil },
+            set: { if !$0 { downloadError = nil } })
+        ) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(downloadError ?? "")
+        }
+        .confirmationDialog("Download CSV?", isPresented: $showDownloadConfirm, titleVisibility: .visible) {
+            Button("Download") { downloadCSV() }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("This downloads the recording's data file so you can save or share it.")
         }
     }
 
@@ -189,6 +218,19 @@ struct DatabaseDetailsView: View {
             }
         }
     }
+    
+    private func downloadCSV() {
+        isDownloading = true
+        Task {
+            defer { isDownloading = false }
+            do {
+                downloadedFile = try await CSVDownloader().download(from: recording.fileLink)
+            } catch {
+                downloadError = error.localizedDescription
+            }
+        }
+    }
+    
 }
 
 private struct DetailRow: View {

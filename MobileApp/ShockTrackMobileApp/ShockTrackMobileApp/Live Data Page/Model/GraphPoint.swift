@@ -12,6 +12,7 @@ struct GraphPoint: Identifiable {
     let index: Int
     let x: Double, y: Double, z: Double       // acceleration
     let gx: Double, gy: Double, gz: Double    // gyro
+    let time: Date
 
     func values(for mode: GraphMode) -> (Double, Double, Double) {
         mode == .accel ? (x, y, z) : (gx, gy, gz)

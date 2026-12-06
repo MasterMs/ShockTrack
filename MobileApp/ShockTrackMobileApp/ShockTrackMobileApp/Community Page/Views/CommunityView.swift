@@ -56,7 +56,6 @@ struct CommunityView: View {
                             .resizable()
                             .foregroundStyle(Theme.brand)
                             .frame(width: 30, height: 30)
-                        Text("ShockTrack Community").font(.title3.bold())
                     }
                 }
                 .sharedBackgroundVisibility(.hidden)

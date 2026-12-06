@@ -30,6 +30,7 @@ struct RecordingPlaybackView: View {
             .frame(width: proxy.size.width, height: proxy.size.height)
             .onAppear {
                 // Start in paused state; user controls playback
+                isPlaying = false
             }
             .onChange(of: isPlaying) { _, playing in
                 if playing {

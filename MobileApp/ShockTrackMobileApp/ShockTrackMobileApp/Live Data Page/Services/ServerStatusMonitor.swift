@@ -1,5 +1,5 @@
 //
-//  ServerStatus.swift
+//  ServerStatusMonitor.swift
 //  ShockTrackMobileApp
 //
 //  Created by Nicholas Sullivan on 2026-11-30.

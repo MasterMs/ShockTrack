@@ -17,8 +17,8 @@ struct GraphView: View {
     
     private var legendItems: [(name: String, color: Color)] {
         mode == .accel
-            ? [("X", .orange), ("Y", .green), ("Z", .blue)]
-            : [("Gx", .orange), ("Gy", .green), ("Gz", .blue)]
+            ? [("X", .blue), ("Y", .green), ("Z", .orange)]
+            : [("Gx", .blue), ("Gy", .green), ("Gz", .orange)]
     }
 
     var body: some View {
@@ -48,20 +48,19 @@ struct GraphView: View {
         return Chart {
             ForEach(model.samples) { point in
                 let v = point.values(for: mode)
-                LineMark(x: .value("Index", point.index), y: .value(mode.rawValue, v.0))
+                LineMark(x: .value("Time", point.time), y: .value(mode.rawValue, v.0))
                     .foregroundStyle(by: .value("Axis", "X"))
-                LineMark(x: .value("Index", point.index), y: .value(mode.rawValue, v.1))
+                LineMark(x: .value("Time", point.time), y: .value(mode.rawValue, v.1))
                     .foregroundStyle(by: .value("Axis", "Y"))
-                LineMark(x: .value("Index", point.index), y: .value(mode.rawValue, v.2))
+                LineMark(x: .value("Time", point.time), y: .value(mode.rawValue, v.2))
                     .foregroundStyle(by: .value("Axis", "Z"))
             }
         }
-        .chartXScale(domain: xMin...xMax)
-        //.chartYAxis { AxisMarks(position: .leading) }
+        //.chartXScale(domain: xMin...xMax)
         .chartXAxis {
-            AxisMarks { _ in
+            AxisMarks(values: .automatic(desiredCount: compact ? 4 : 5)) { _ in
                 AxisGridLine().foregroundStyle(.white.opacity(0.15))
-                AxisValueLabel()
+                AxisValueLabel(format: .dateTime.minute().second())
                     .font(.system(size: 12))
                     .foregroundStyle(.white)
             }
@@ -78,7 +77,7 @@ struct GraphView: View {
             if !compact { Text(mode == .accel ? "Acceleration" : "Gyro (°/s)") }
         }
         .chartXAxisLabel(position: .bottom) {
-            if !compact { Text("Sample") }
+            if !compact { Text("Time") }
         }
         .chartLegend(.hidden)
         .background(Color.white.opacity(0.02))
@@ -92,12 +91,6 @@ struct GraphView: View {
                     .padding(6)
             }
         }
-        /*
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(Color.white.opacity(0.3), lineWidth: 1)
-        )
-        */
     }
 }
 

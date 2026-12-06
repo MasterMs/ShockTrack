@@ -5,7 +5,6 @@
 //  Created by Nicholas Sullivan on 2026-12-02.
 //
 
-
 import SwiftUI
 import UIKit
 
@@ -20,7 +19,7 @@ enum CSVDownloadError: LocalizedError {
 }
 
 struct CSVDownloader {
-    /// Downloads the CSV and returns a local file URL named after the server's filename.
+    // Downloads the CSV and returns a local file URL named after the server's filename.
     func download(from link: String?) async throws -> URL {
         guard let link, let url = URL(string: link) else { throw CSVDownloadError.badLink }
 
