@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ShockTrack Data Labelling</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <link rel="stylesheet" href="/static/graphs.css" />
+    <link rel="stylesheet" href="/static/labelling.css" />
+    <script src="/static/labelling.js" defer></script>
+</head>
+
+<body>
+    <div class="wrap">
+        <div class="topbar">
+            <div class="brand">
+                <div class="dot ok"></div>
+                <div class="title">
+                    <strong>ShockTrack Data Labelling</strong>
+                    <span>Review and correct prediction labels</span>
+                </div>
+            </div>
+
+            <div class="controls">
+                <a class="button" href="/graphs">Back to Graphs</a>
+                <button id="refreshConnections" type="button">Refresh</button>
+            </div>
+        </div>
+
+        <div class="grid labelling-grid">
+            <section class="card" aria-labelledby="sessionsTitle">
+                <div class="labelRow">
+                    <div>
+                        <h2 id="sessionsTitle" class="cardTitle">Available Sessions</h2>
+                        <div id="sessionsCount" class="hint" role="status">Loading sessions...</div>
+                    </div>
+                </div>
+                <div id="sessionsContainer" class="sessionsGrid"></div>
+            </section>
+
+            <section class="card sessionGraphsCard active" aria-labelledby="labellingTitle">
+                <div class="labelRow">
+                    <div>
+                        <h2 id="labellingTitle" class="cardTitle">Prediction Labels</h2>
+                        <div id="selectionSummary" class="hint">
+                            Select one or more sessions. Their charts and exported rows follow selection order.
+                        </div>
+                    </div>
+                </div>
+
+                <div id="selectedGraphs" class="labellingGraphs">
+                    <div class="hint labelling-empty">
+                        Select sessions from the list to load their prediction timelines.
+                    </div>
+                </div>
+
+                <div class="labellingFooter">
+                    <p class="hint">
+                        Drag across a chart to assign the category at that height. Unchanged predictions remain
+                        marked unverified; editing is enabled after all selected CSVs load. Training flags in the
+                        export default to 0.
+                    </p>
+                    <button id="generateMaster" type="button" disabled>
+                        Generate Master Labelled Data
+                    </button>
+                    <div id="generateStatus" class="hint" role="status" aria-live="polite"></div>
+                </div>
+            </section>
+        </div>
+
+        <footer class="footer">ShockTrack — manually labelled sensor data</footer>
+    </div>
+</body>
+
+</html>

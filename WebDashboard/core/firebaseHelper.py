@@ -85,3 +85,28 @@ class FirebaseHelper:
             })
 
         return logs
+    
+    def download_user_log(self, user_id: str, session_id: str) -> bytes:
+        if (
+            not user_id
+            or user_id in (".", "..")
+            or "/" in user_id
+            or "\\" in user_id
+        ):
+            raise ValueError("Invalid Firebase user ID")
+        if (
+            not session_id
+            or "/" in session_id
+            or "\\" in session_id
+            or not session_id.startswith(f"{user_id}_")
+            or not session_id.lower().endswith(".csv")
+        ):
+            raise ValueError("Invalid session ID")
+
+        blob = self.bucket.blob(
+            f"users/{user_id}/sessions/{session_id}"
+        )
+        if not blob.exists():
+            raise FileNotFoundError(f"CSV session not found: {session_id}")
+
+        return blob.download_as_bytes()

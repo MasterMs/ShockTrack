@@ -6,7 +6,9 @@
 //
 
 import SwiftUI
+import Charts
 import FirebaseFirestore
+import UniformTypeIdentifiers
 
 struct DatabaseDetailsView: View {
     let recording: RecordingDetails
@@ -15,12 +17,13 @@ struct DatabaseDetailsView: View {
     @State private var showDeleteConfirm = false
     @State private var isDeleting = false
     @State private var deleteError: String?
-    
-    // Variables for downloading the CSV
-    @State private var isDownloading = false
-    @State private var downloadedFile: URL?
-    @State private var downloadError: String?
-    @State private var showDownloadConfirm = false
+    @State private var chartPoints: [RecordingCSVPoint] = []
+    @State private var csvData: Data?
+    @State private var isLoadingCSV = false
+    @State private var csvError: String?
+    @State private var csvDownloadError: String?
+    @State private var isExportingCSV = false
+    @State private var csvDocument = RecordingCSVDocument(data: Data())
 
     var body: some View {
         ScrollView {
@@ -31,14 +34,6 @@ struct DatabaseDetailsView: View {
                     .bold()
                     .frame(maxWidth: .infinity, alignment: .leading)
                 
-                Image(recording.imageName)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(height: 200)
-                    .frame(maxWidth: 370)
-                    .clipped()
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-
                 // Year / Make / Model
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Vehicle Info")
@@ -85,6 +80,29 @@ struct DatabaseDetailsView: View {
                 .background(Color(.secondarySystemBackground))
                 .clipShape(RoundedRectangle(cornerRadius: 12))
 
+                recordingGraphs
+
+                if csvData != nil {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Button {
+                            guard let csvData else { return }
+                            csvDocument = RecordingCSVDocument(data: csvData)
+                            csvDownloadError = nil
+                            isExportingCSV = true
+                        } label: {
+                            Label("Download CSV", systemImage: "square.and.arrow.down")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+
+                        if let csvDownloadError {
+                            Text(csvDownloadError)
+                                .font(.footnote)
+                                .foregroundStyle(.red)
+                        }
+                    }
+                }
+
                 // Recording info (only rows that have data)
                 if durationText != nil || coordinatesText != nil || fileName != nil {
                     VStack(alignment: .leading, spacing: 8) {
@@ -99,9 +117,8 @@ struct DatabaseDetailsView: View {
                     .background(.thinMaterial)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
-                
+
                 // Graph image at bottom
-                // This is for the file link if readded to "/stopCSV"
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Recording")
                         .font(.headline)
@@ -152,37 +169,156 @@ struct DatabaseDetailsView: View {
                 Text(deleteError ?? "")
             }
         }
-        .sheet(isPresented: Binding( // For downloading a file
-            get: { downloadedFile != nil },
-            set: { if !$0 { downloadedFile = nil } })
-        ) {
-            if let file = downloadedFile {
-                ShareSheet(items: [file])
-                    .presentationDetents([.medium, .large])
-            }
-        }
         .navigationTitle("\(recording.vehicle_model) Recording Details")
         .navigationBarTitleDisplayMode(.inline)
         .background(Color(.systemBackground))
+        .fileExporter(
+            isPresented: $isExportingCSV,
+            document: csvDocument,
+            contentType: .commaSeparatedText,
+            defaultFilename: fileName ?? "sensor-data.csv"
+        ) { result in
+            if case .failure(let error) = result,
+               (error as? CocoaError)?.code != .userCancelled {
+                csvDownloadError = error.localizedDescription
+            }
+        }
+        .task(id: recording.filePath) { await loadCSV() }
         .alert("Delete this recording?", isPresented: $showDeleteConfirm) {
             Button("Delete", role: .destructive) { deleteRecording() }
             Button("Cancel", role: .cancel) { }
         } message: {
             Text("This permanently deletes this entry. This can't be undone.")
         }
-        .alert("Couldn't download CSV", isPresented: Binding( // Error while downloading CSV
-            get: { downloadError != nil },
-            set: { if !$0 { downloadError = nil } })
-        ) {
-            Button("OK", role: .cancel) { }
-        } message: {
-            Text(downloadError ?? "")
+    }
+
+    private var recordingGraphs: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Sensor Graphs")
+                .font(.headline)
+
+            if isLoadingCSV {
+                ProgressView("Loading sensor data…")
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 24)
+            } else if let csvError {
+                Label(csvError, systemImage: "exclamationmark.triangle")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else if chartPoints.isEmpty {
+                Text("No sensor data is available for this recording.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                sensorChart(title: "Acceleration X", value: \.acelX, color: .red)
+                sensorChart(title: "Acceleration Y", value: \.acelY, color: .orange)
+                sensorChart(title: "Acceleration Z", value: \.acelZ, color: .yellow)
+                sensorChart(title: "Gyroscope X", value: \.gyroX, color: .green)
+                sensorChart(title: "Gyroscope Y", value: \.gyroY, color: .blue)
+                sensorChart(title: "Gyroscope Z", value: \.gyroZ, color: .purple)
+                predictionChart
+            }
         }
-        .confirmationDialog("Download CSV?", isPresented: $showDownloadConfirm, titleVisibility: .visible) {
-            Button("Download") { downloadCSV() }
-            Button("Cancel", role: .cancel) { }
-        } message: {
-            Text("This downloads the recording's data file so you can save or share it.")
+        .padding()
+        .background(Color(.secondarySystemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func sensorChart(
+        title: String,
+        value: KeyPath<RecordingCSVPoint, Double>,
+        color: Color
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+
+            Chart(chartPoints) { point in
+                LineMark(
+                    x: .value("Time", point.timestamp),
+                    y: .value(title, point[keyPath: value])
+                )
+                .foregroundStyle(color)
+            }
+            .chartXAxis {
+                AxisMarks { _ in
+                    AxisGridLine()
+                    AxisValueLabel()
+                }
+            }
+            .chartYAxis {
+                AxisMarks { _ in
+                    AxisGridLine()
+                    AxisValueLabel()
+                }
+            }
+            .chartXAxisLabel("Time")
+            .frame(height: 180)
+        }
+    }
+
+    private var predictionChart: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Prediction Over Time")
+                .font(.subheadline.weight(.semibold))
+
+            Chart(chartPoints) { point in
+                if let level = point.predictionLevel {
+                    LineMark(
+                        x: .value("Time", point.timestamp),
+                        y: .value("Prediction", level)
+                    )
+                    .foregroundStyle(.teal)
+                }
+            }
+            .chartYScale(domain: -0.5...4.5)
+            .chartXAxis {
+                AxisMarks { _ in
+                    AxisGridLine()
+                    AxisValueLabel()
+                }
+            }
+            .chartYAxis {
+                AxisMarks(
+                    position: .leading,
+                    values: RecordingCSVPoint.predictionOrder.indices.map(Double.init)
+                ) { axisValue in
+                    AxisGridLine()
+                    AxisValueLabel {
+                        if let level = axisValue.as(Double.self) {
+                            let index = Int(level)
+                            if level == Double(index),
+                               RecordingCSVPoint.predictionOrder.indices.contains(index) {
+                                Text(RecordingCSVPoint.predictionOrder[index])
+                            }
+                        }
+                    }
+                }
+            }
+            .chartXAxisLabel("Time")
+            .frame(height: 200)
+        }
+    }
+
+    private func loadCSV() async {
+        guard let filePath = recording.filePath, !filePath.isEmpty else {
+            csvError = "This recording doesn't have a saved CSV path."
+            return
+        }
+
+        isLoadingCSV = true
+        csvError = nil
+        defer { isLoadingCSV = false }
+
+        do {
+            let csv = try await RecordingCSVService().fetch(filePath: filePath)
+            csvData = csv.data
+            chartPoints = csv.points
+        } catch is CancellationError {
+            return
+        } catch {
+            csvError = error.localizedDescription
         }
     }
 
@@ -218,19 +354,6 @@ struct DatabaseDetailsView: View {
             }
         }
     }
-    
-    private func downloadCSV() {
-        isDownloading = true
-        Task {
-            defer { isDownloading = false }
-            do {
-                downloadedFile = try await CSVDownloader().download(from: recording.fileLink)
-            } catch {
-                downloadError = error.localizedDescription
-            }
-        }
-    }
-    
 }
 
 private struct DetailRow: View {

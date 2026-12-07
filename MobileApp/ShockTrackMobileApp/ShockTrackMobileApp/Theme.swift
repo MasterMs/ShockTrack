@@ -47,14 +47,17 @@ struct SectionHeader: View {
 // Thumbnail + title + date + location/duration + chevron. Used on Home and Database.
 struct RecordingListRow: View {
     let recording: RecordingDetails
+    var showsThumbnail = true
 
     var body: some View {
-        HStack(spacing: 14) {
-            Image(recording.imageName)                      
-                .resizable()
-                .scaledToFill()
-                .frame(width: 68, height: 68)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        HStack(spacing: showsThumbnail ? 14 : 0) {
+            if showsThumbnail {
+                Image(recording.imageName)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 68, height: 68)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(recording.displayTitle)

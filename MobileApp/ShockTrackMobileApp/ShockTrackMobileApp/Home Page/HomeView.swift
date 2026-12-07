@@ -53,7 +53,9 @@ struct HomeView: View {
                     } else {
                         VStack(spacing: 0) {
                             ForEach(Array(recentDB.recordings.enumerated()), id: \.element.id) { index, rec in
-                                Button { selectedTab = 3 } label: { RecordingListRow(recording: rec) }
+                                Button { selectedTab = 3 } label: {
+                                    RecordingListRow(recording: rec, showsThumbnail: false)
+                                }
                                     .buttonStyle(.plain)
                                 if index < recentDB.recordings.count - 1 {
                                     Divider().padding(.leading, 94)

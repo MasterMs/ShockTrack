@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ShockTrack Session Graphs</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <link rel="stylesheet" href="/static/graphs.css" />
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js" defer></script>
+    <script src="/static/graphs.js" defer></script>
+</head>
+
+<body>
+    <div class="wrap">
+        <div class="topbar">
+            <div class="brand">
+                <div id="dot" class="dot warn"></div>
+                <div class="title">
+                    <strong>ShockTrack Session Graphs</strong>
+                    <span>Interactive sensor data visualizations</span>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button id="backToDashboard" type="button">Back to Dashboard</button>
+                <a class="button" href="/labelling">Label Sessions</a>
+                <button id="refreshConnections" type="button">Refresh</button>
+            </div>
+        </div>
+
+        <div class="grid">
+            <section class="card" aria-labelledby="sessionsTitle">
+                <div class="labelRow">
+                    <div>
+                        <h2 id="sessionsTitle" class="cardTitle">Available Sessions</h2>
+                        <div id="sessionsCount" class="hint" role="status">
+                            Loading sessions...
+                        </div>
+                    </div>
+                </div>
+                <div id="sessionsContainer" class="sessionsGrid"></div>
+            </section>
+
+            <section class="card sessionGraphsCard" aria-labelledby="selectedSessionTitle">
+                <div class="labelRow">
+                    <div>
+                        <h2 id="selectedSessionTitle" class="cardTitle">Sensor Data Visualization</h2>
+                    </div>
+                    <div id="lastTsGraphs" class="hint">last: —</div>
+                </div>
+
+                <div class="kv sessionDetails">
+                    <div class="k">File Name</div>
+                    <div id="fileNameGraphs" class="v">—</div>
+
+                    <div class="v">
+                        <button id="downloadBtn" type="button">Download CSV</button>
+                    </div>
+
+                    <div class="k">Date Range</div>
+                    <div id="dateRangeGraphs" class="v">—</div>
+                </div>
+
+                <div id="chartsContainer" class="charts-container">
+                    <div class="chart-grid">
+                        <div class="chart-item">
+                            <div class="chartHead">
+                                <span>Acceleration X</span>
+                                <span id="val_ax" class="chip">—</span>
+                            </div>
+                            <div id="c_ax" class="sensorPlot"></div>
+                        </div>
+                        <div class="chart-item">
+                            <div class="chartHead">
+                                <span>Acceleration Y</span>
+                                <span id="val_ay" class="chip">—</span>
+                            </div>
+                            <div id="c_ay" class="sensorPlot"></div>
+                        </div>
+                        <div class="chart-item">
+                            <div class="chartHead">
+                                <span>Acceleration Z</span>
+                                <span id="val_az" class="chip">—</span>
+                            </div>
+                            <div id="c_az" class="sensorPlot"></div>
+                        </div>
+                        <div class="chart-item">
+                            <div class="chartHead">
+                                <span>Gyroscope X</span>
+                                <span id="val_gx" class="chip">—</span>
+                            </div>
+                            <div id="c_gx" class="sensorPlot"></div>
+                        </div>
+                        <div class="chart-item">
+                            <div class="chartHead">
+                                <span>Gyroscope Y</span>
+                                <span id="val_gy" class="chip">—</span>
+                            </div>
+                            <div id="c_gy" class="sensorPlot"></div>
+                        </div>
+                        <div class="chart-item">
+                            <div class="chartHead">
+                                <span>Gyroscope Z</span>
+                                <span id="val_gz" class="chip">—</span>
+                            </div>
+                            <div id="c_gz" class="sensorPlot"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="chart-item prediction-section">
+                    <h3>Prediction Over Time</h3>
+                    <div id="predictionPlot"></div>
+                </div>
+            </section>
+
+            <section class="card" id="loadingCard">
+                <div class="hint loadingMessage">
+                    <p>Select a session from the list to load its sensor data.</p>
+                    <p>The graphs will display live charts for acceleration and gyroscope axes.</p>
+                </div>
+            </section>
+        </div>
+
+        <footer class="footer">ShockTrack — interactive CSV visualization</footer>
+    </div>
+</body>
+
+</html>
