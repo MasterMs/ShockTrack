@@ -50,6 +50,7 @@ struct DatabaseView: View {
             .refreshable { await vm.load() }
             .onAppear { Task { await vm.load() } }
         }
+        .navigationViewStyle(.stack)
     }
 
     // MARK: - Content

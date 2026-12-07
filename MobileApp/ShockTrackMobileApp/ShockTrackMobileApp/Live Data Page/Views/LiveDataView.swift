@@ -87,6 +87,7 @@ struct LiveDataView: View {
         .fullScreenCover(isPresented: $showRecording) {
             RecordingView(vehicleMake: inputedMake, vehicleModel: inputedModel, vehicleYear: inputedYear)
         }
+        .navigationViewStyle(.stack)
     }
 
     private var startButton: some View {

@@ -70,5 +70,6 @@ struct CommunityView: View {
         }
         .onAppear { vm.start() }
         .onDisappear { vm.stop() }
+        .navigationViewStyle(.stack)
     }
 }

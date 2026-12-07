@@ -115,6 +115,7 @@ struct HomeView: View {
             Task { await recentDB.load(limit: 3) }      // database entries
         }
         .onDisappear { vm.stop() }
+        .navigationViewStyle(.stack)
     }
 
     private var firstName: String? {
