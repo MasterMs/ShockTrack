@@ -117,8 +117,10 @@ struct DatabaseDetailsView: View {
                     .background(.thinMaterial)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
-
+                
                 // Graph image at bottom
+                // This is for the file link if readded to "/stopCSV"
+                /*
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Recording")
                         .font(.headline)
@@ -144,6 +146,7 @@ struct DatabaseDetailsView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                 */
                 
                 // Delete Recording Button
                 Button(role: .destructive) {
