@@ -64,7 +64,7 @@ struct DatabaseView: View {
                     NavigationLink {
                         DatabaseDetailsView(recording: rec)
                     } label: {
-                        RecordingListRow(recording: rec, showsThumbnail: false)
+                        RecordingListRow(recording: rec, showsThumbnail: true)
                     }
                     .buttonStyle(.plain)
 
